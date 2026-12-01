@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import AppLayout from "@/components/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,7 +14,7 @@ type MaintenanceTask = {
   property_name: string;
 };
 
-export default function NewWorkOrderPage() {
+function NewWorkOrderContent() {
   const { user, role, loading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -435,5 +435,22 @@ export default function NewWorkOrderPage() {
         </div>
       </div>
     </AppLayout>
+  );
+}
+export default function NewWorkOrderPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppLayout>
+          <div className="p-8">
+            <p className="text-gray-500">
+              Loading work order...
+            </p>
+          </div>
+        </AppLayout>
+      }
+    >
+      <NewWorkOrderContent />
+    </Suspense>
   );
 }

@@ -1,17 +1,9 @@
 "use client";
+
 import { useRouter } from "next/navigation";
+
 export default function Sidebar() {
   const router = useRouter();
-  const navigation = [
-    "Dashboard",
-    "Properties",
-    "Assets",
-    "Work Orders",
-    "Service Catalog",
-    "Vendors",
-    "Reports",
-    "Settings",
-  ];
 
   return (
     <aside className="w-64 min-h-screen bg-white border-r p-6">
@@ -26,19 +18,54 @@ export default function Sidebar() {
       </div>
 
       <nav className="space-y-2">
-      {navigation.map((item) => (
-  <div
-    key={item}
-    onClick={() => {
-      if (item === "Dashboard") {
-        router.push("/");
-      }
-    }}
-    className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer"
-  >
-    {item}
-  </div>
-))}
+        <div
+          onClick={() => router.push("/")}
+          className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer"
+        >
+          Dashboard
+        </div>
+
+        <div className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+          Properties
+        </div>
+
+        <div className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+          Assets
+        </div>
+
+        <div className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+          Work Orders
+        </div>
+
+        <div
+          onClick={() => router.push("/inspections")}
+          className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer"
+        >
+          Inspections
+        </div>
+
+        <div
+          onClick={() => router.push("/inspection-templates")}
+          className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer"
+        >
+          Inspection Packages
+        </div>
+
+        <div className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+          Service Catalog
+        </div>
+
+        <div className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+          Vendors
+        </div>
+
+        <div className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+          Reports
+        </div>
+
+        <div className="px-4 py-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+          Settings
+        </div>
       </nav>
     </aside>
   );

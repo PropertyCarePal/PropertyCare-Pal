@@ -197,18 +197,26 @@ const attachmentsWithUrls = await Promise.all(
     loadWorkOrder();
   }, [workOrderId]);
 
+ 
   function formatDate(date: string | null) {
     if (!date) return "Not available";
-
-    return new Date(`${date}T00:00:00`).toLocaleDateString(
-      "en-US",
-      {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }
-    );
+  
+    const parsedDate = new Date(date);
+  
+    if (Number.isNaN(parsedDate.getTime())) {
+      return "Not available";
+    }
+  
+    return parsedDate.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
   }
+  
+
+  
 
   function getStatusClasses(status: string | null) {
     switch (status?.toLowerCase()) {

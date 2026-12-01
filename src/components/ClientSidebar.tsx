@@ -8,7 +8,7 @@ const menuItems = [
   { name: "Work Orders", href: "/client-work-orders", icon: "work-orders" },
   { name: "Inspections", href: "/client-portal/inspections", icon: "inspections" },
   { name: "Assets", href: "/client-portal/assets", icon: "assets" },
-  { name: "Documents", href: "/client-portal/documents", icon: "documents" },
+  { name: "Reports", href: "/client-portal/reports", icon: "reports" },
   { name: "Maintenance", href: "/client-portal/maintenance", icon: "maintenance" },
   { name: "Settings", href: "/client-portal/settings", icon: "settings" },
 ];
@@ -88,21 +88,23 @@ function MenuIcon({
         </svg>
       );
 
-    case "documents":
-      return (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          className={className}
-        >
-          <path d="M6 3h8l4 4v14H6z" />
-          <path d="M14 3v5h5" />
-          <path d="M9 12h6M9 16h6" />
-        </svg>
-      );
+      case "reports":
+        return (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className={className}
+          >
+            <path d="M4 19V5" />
+            <path d="M4 19h17" />
+            <rect x="7" y="11" width="3" height="5" rx="0.5" />
+            <rect x="12" y="8" width="3" height="8" rx="0.5" />
+            <rect x="17" y="4" width="3" height="12" rx="0.5" />
+          </svg>
+        );
 
     case "maintenance":
       return (

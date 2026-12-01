@@ -1,30 +1,30 @@
-"use client";
-import { getSupabaseClient } from "@/lib/supabase";
 
+"use client";
+
+import { Suspense, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase";
 import AuthShell from "@/components/AuthShell";
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 
-export default function SignupPage() {
+function SignupContent() {
   const searchParams = useSearchParams();
-const invitationId = searchParams.get("invitation");
+  const invitationId = searchParams.get("invitation");
   const supabase = getSupabaseClient();
-
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-  
+
     setError("");
     setLoading(true);
-  
-    const { data, error } = await supabase.auth.signUp({
+
+    const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -33,20 +33,20 @@ const invitationId = searchParams.get("invitation");
           : undefined,
       },
     });
-  
+
     if (error) {
       setLoading(false);
       setError(error.message);
       return;
     }
-  
-    
+
     setLoading(false);
-  
+
     setError(
       "Account created! Please check your email to verify your account."
     );
   }
+
   return (
     <AuthShell
       title="Create your account"
@@ -103,23 +103,35 @@ const invitationId = searchParams.get("invitation");
             className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
           />
         </div>
+
         {error && (
           <p className="text-sm text-red-600">
             {error}
           </p>
         )}
+
         <button
-  type="submit"
-  disabled={loading}
-  className="w-full rounded-lg bg-gray-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900/30"
->
-  {loading ? "Creating Account..." : "Create Account"}
-</button>
+          type="submit"
+          disabled={loading}
+          className="w-full rounded-lg bg-gray-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-900/30"
+        >
+          {loading ? "Creating Account..." : "Create Account"}
+        </button>
       </form>
     </AuthShell>
   );
 }
 
-
-
-
+export default function SignupPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-gray-50">
+          <p className="text-gray-600">Loading signup page...</p>
+        </div>
+      }
+    >
+      <SignupContent />
+    </Suspense>
+  );
+}

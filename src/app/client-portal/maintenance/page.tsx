@@ -539,6 +539,31 @@ export default function ClientMaintenancePage() {
         return "bg-gray-100 text-gray-700";
     }
   }
+  async function handleDeleteTask(taskId: string) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this maintenance task?"
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const { error } = await supabase
+      .from("maintenance_tasks")
+      .delete()
+      .eq("id", taskId);
+
+    if (error) {
+      console.error("Error deleting maintenance task:", error);
+      alert("Unable to delete maintenance task.");
+      return;
+    }
+
+    setTasks((currentTasks) =>
+      currentTasks.filter((task) => task.id !== taskId)
+    );
+  }
+
 
   if (loading) {
     return (
@@ -905,108 +930,106 @@ export default function ClientMaintenancePage() {
                   </div>
                 )}
 
-                <div className="mt-6 space-y-4">
-                  {tasks.length === 0 ? (
-                    <div className="rounded-xl bg-white p-8 text-center shadow-sm">
-                      <p className="text-sm text-gray-500">
-                        No maintenance tasks have been added to this plan
-                        yet.
-                      </p>
+<div className="mt-6 space-y-4">
+  {tasks.length === 0 ? (
+    <div className="rounded-xl bg-white p-8 text-center shadow-sm">
+      <p className="text-sm text-gray-500">
+        No maintenance tasks have been added to this plan yet.
+      </p>
+    </div>
+  ) : (
+    tasks.map((task) => (
+      <div
+        key={task.id}
+        className="rounded-xl bg-white p-6 shadow-sm"
+      >
+        <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h3 className="text-lg font-bold text-gray-900">
+                {task.name}
+              </h3>
 
-                      <p className="mt-2 text-sm text-gray-400">
-                        Click &quot;+ Add Maintenance Task&quot; above to
-                        create the first one.
-                      </p>
-                    </div>
-                  ) : (
-                    tasks.map((task) => (
-                      <div
-                        key={task.id}
-                        className="rounded-xl bg-white p-6 shadow-sm"
-                      >
-                        <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-3">
-                              <h3 className="text-lg font-bold text-gray-900">
-                                {task.name}
-                              </h3>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusClasses(
+                  task.work_order_status || task.status
+                )}`}
+              >
+                {task.work_order_status || task.status || "Pending"}
+              </span>
+            </div>
 
-                              <span
-                                className={`rounded-full px-3 py-1 text-xs font-semibold ${getStatusClasses(
-                                  task.work_order_status ||
-                                    task.status
-                                )}`}
-                              >
-                                {task.work_order_status ||
-                                  task.status ||
-                                  "Pending"}
-                              </span>
-                            </div>
+            {task.description && (
+              <p className="mt-2 text-sm leading-6 text-gray-600">
+                {task.description}
+              </p>
+            )}
 
-                            {task.description && (
-                              <p className="mt-2 text-sm leading-6 text-gray-600">
-                                {task.description}
-                              </p>
-                            )}
+            <div className="mt-4 flex flex-wrap gap-6 text-sm">
+              <div>
+                <span className="text-gray-400">
+                  Scheduled
+                </span>
 
-                            <div className="mt-4 flex flex-wrap gap-6 text-sm">
-                              <div>
-                                <span className="text-gray-400">
-                                  Scheduled
-                                </span>
-
-                                <p className="font-medium text-gray-900">
-                                  {formatDate(
-                                    task.work_order_due_date ||
-                                      task.scheduled_date
-                                  )}
-                                </p>
-                              </div>
-
-                              {task.completed_date && (
-                                <div>
-                                  <span className="text-gray-400">
-                                    Completed
-                                  </span>
-
-                                  <p className="font-medium text-gray-900">
-                                    {formatDate(
-                                      task.completed_date
-                                    )}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="shrink-0">
-                            {task.work_order_id ? (
-                              <span className="inline-flex rounded-lg bg-green-50 px-4 py-2 text-sm font-semibold text-green-700">
-                                Work Order Created
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  (window.location.href = `/client-work-orders/new?maintenanceTaskId=${task.id}`)
-                                }
-                                className="rounded-lg bg-[#102A43] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b2033]"
-                              >
-                                Create Work Order
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))
+                <p className="font-medium text-gray-900">
+                  {formatDate(
+                    task.work_order_due_date || task.scheduled_date
                   )}
+                </p>
+              </div>
+
+              {task.completed_date && (
+                <div>
+                  <span className="text-gray-400">
+                    Completed
+                  </span>
+
+                  <p className="font-medium text-gray-900">
+                    {formatDate(task.completed_date)}
+                  </p>
                 </div>
-              </>
+              )}
+            </div>
+          </div>
+
+          <div className="shrink-0">
+            {task.work_order_id ? (
+              <span className="inline-flex rounded-lg bg-green-50 px-4 py-2 text-sm font-semibold text-green-700">
+                Work Order Created
+              </span>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    (window.location.href = `/client-work-orders/new?maintenanceTaskId=${task.id}`)
+                  }
+                  className="rounded-lg bg-[#102A43] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b2033]"
+                >
+                  Create Work Order
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDeleteTask(task.id)}
+                  className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                >
+                  Delete Task
+                </button>
+              </div>
             )}
           </div>
-        </main>
+        </div>
       </div>
-    </div>
+    ))
+  )}
+</div>
+</>
+)}
+</div>
+</main>
+</div>
+</div>
 
     {selectedPlan && (
       <MaintenanceChecklistPrint

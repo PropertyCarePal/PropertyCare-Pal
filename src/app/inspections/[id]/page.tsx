@@ -134,11 +134,16 @@ export default function InspectionDetailPage() {
           )
           .eq("id", inspectionId)
           .eq("organization_id", profile.organization_id)
-          .single();
-
-      if (inspectionError) {
-        throw inspectionError;
-      }
+          .maybeSingle();
+          if (inspectionError) {
+            throw inspectionError;
+          }
+    
+          if (!inspectionData) {
+            throw new Error(
+              "This inspection could not be found for your organization. Return to the inspections list and open the inspection again."
+            );
+          }
 
       const formattedInspection: Inspection = {
         id: inspectionData.id,
@@ -147,15 +152,19 @@ export default function InspectionDetailPage() {
         completed_at: inspectionData.completed_at,
         status: inspectionData.status,
         notes: inspectionData.notes,
-        property: inspectionData.properties
+      
+
+      
+        property: inspectionData.properties?.[0]
           ? {
-              name: inspectionData.properties.name,
-              address: inspectionData.properties.address,
-              city: inspectionData.properties.city,
-              state: inspectionData.properties.state,
-              zip_code: inspectionData.properties.zip_code,
+              name: inspectionData.properties[0].name,
+              address: inspectionData.properties[0].address,
+              city: inspectionData.properties[0].city,
+              state: inspectionData.properties[0].state,
+              zip_code: inspectionData.properties[0].zip_code,
             }
           : null,
+
       };
 
       const { data: itemData, error: itemsError } = await supabase

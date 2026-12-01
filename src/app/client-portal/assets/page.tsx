@@ -36,10 +36,17 @@ export default function ClientAssetsPage() {
       return;
     }
 
-    async function loadAssets() {
-      try {
-        setLoading(true);
-        setErrorMessage("");
+   
+async function loadAssets() {
+  if (!user) {
+    setLoading(false);
+    return;
+  }
+
+  try {
+    setLoading(true);
+    setErrorMessage("");
+
 
         // Get the properties assigned to this client.
         const { data: clientProperties, error: clientPropertiesError } =

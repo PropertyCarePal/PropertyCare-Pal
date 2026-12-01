@@ -16,6 +16,7 @@ type MaintenanceTask = {
   completed_date: string | null;
   work_order_id: string | null;
   work_order_due_date: string | null;
+  work_order_completion_notes: string | null;
   property_id: string;
   property_name?: string;
 };
@@ -88,12 +89,13 @@ export default function MaintenanceTasksPage() {
       const tasksWithWorkOrders = await Promise.all(
         (data ?? []).map(async (task) => {
           let workOrderDueDate: string | null = null;
+          let workOrderCompletionNotes: string | null = null;
       
           if (task.work_order_id) {
             const { data: workOrder, error: workOrderError } =
               await supabase
                 .from("work_orders")
-                .select("due_date")
+                .select("due_date, completion_notes")
                 .eq("id", task.work_order_id)
                 .maybeSingle();
       
@@ -105,6 +107,8 @@ export default function MaintenanceTasksPage() {
             }
       
             workOrderDueDate = workOrder?.due_date ?? null;
+            workOrderCompletionNotes =
+  workOrder?.completion_notes ?? null;
           }
       
           const property = Array.isArray(task.properties)
@@ -118,10 +122,13 @@ export default function MaintenanceTasksPage() {
             status: task.status,
             scheduled_date: task.scheduled_date,
             completed_date: task.completed_date,
+           
             work_order_id: task.work_order_id,
             work_order_due_date: workOrderDueDate,
+            work_order_completion_notes: null,
             property_id: task.property_id,
             property_name: property?.name ?? "Unknown Property",
+
           };
         })
       );
@@ -162,17 +169,18 @@ export default function MaintenanceTasksPage() {
       }
     );
   }
+
   async function handleStatusChange(
     taskId: string,
     newStatus: string
   ) {
     setUpdatingTaskId(taskId);
-  
+
     const completedDate =
       newStatus.toLowerCase() === "completed"
         ? new Date().toISOString().split("T")[0]
         : null;
-  
+
     const { error } = await supabase
       .from("maintenance_tasks")
       .update({
@@ -180,14 +188,14 @@ export default function MaintenanceTasksPage() {
         completed_date: completedDate,
       })
       .eq("id", taskId);
-  
+
     if (error) {
       console.error("Error updating maintenance task:", error);
       alert("Unable to update maintenance task.");
       setUpdatingTaskId(null);
       return;
     }
-  
+
     setTasks((currentTasks) =>
       currentTasks.map((task) =>
         task.id === taskId
@@ -199,8 +207,84 @@ export default function MaintenanceTasksPage() {
           : task
       )
     );
-  
+
+    const task = tasks.find((item) => item.id === taskId);
+
+    if (
+      newStatus.toLowerCase() === "completed" &&
+      task?.work_order_id
+    ) {
+      const { error: workOrderError } = await supabase
+        .from("work_orders")
+        .update({
+          status: "Completed",
+          completed_at: new Date().toISOString(),
+        })
+        .eq("id", task.work_order_id);
+
+      if (workOrderError) {
+        console.error(
+          "Error completing linked work order:",
+          workOrderError
+        );
+        alert(
+          "The maintenance task was completed, but its linked work order could not be updated. Please check the work order."
+        );
+      }
+    }
+
     setUpdatingTaskId(null);
+  }
+  
+  async function handleSaveCompletionDetails(taskId: string) {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+
+    setUpdatingTaskId(taskId);
+
+    const { error: taskError } = await supabase
+      .from("maintenance_tasks")
+      .update({
+        completed_date: task.completed_date || null,
+      })
+      .eq("id", taskId);
+
+    if (taskError) {
+      console.error("Error saving completion date:", taskError);
+      alert("Unable to save the completion date.");
+      setUpdatingTaskId(null);
+      return;
+    }
+
+    if (task.work_order_id) {
+      const completedAt =
+        task.status.toLowerCase() === "completed" &&
+        task.completed_date
+          ? new Date(`${task.completed_date}T12:00:00`).toISOString()
+          : null;
+
+      const { error: workOrderError } = await supabase
+        .from("work_orders")
+        .update({
+          completion_notes: task.work_order_completion_notes,
+          ...(task.status.toLowerCase() === "completed"
+            ? { completed_at: completedAt }
+            : {}),
+        })
+        .eq("id", task.work_order_id);
+
+      if (workOrderError) {
+        console.error("Error saving work order completion details:", workOrderError);
+        alert(
+          "The completion date was saved, but the work order notes could not be saved."
+        );
+        setUpdatingTaskId(null);
+        return;
+      }
+    }
+
+    setUpdatingTaskId(null);
+    alert("Completion details saved.");
   }
 
   if (loading || loadingTasks) {
@@ -270,8 +354,11 @@ export default function MaintenanceTasksPage() {
                     </th>
 
                     <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                      Completed
-                    </th>
+  Completed Date
+</th>
+<th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+  Completion Notes
+</th>
                     <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
   Action
 </th>
@@ -321,26 +408,80 @@ export default function MaintenanceTasksPage() {
                       {formatDate(task.work_order_due_date || task.scheduled_date)}
                       </td>
 
-                      <td className="px-6 py-5 text-sm text-gray-600">
-                        {formatDate(task.completed_date)}
-                      </td>
                       <td className="px-6 py-5">
-  {task.work_order_id ? (
-    <span className="text-sm font-medium text-green-700">
-      Work Order Created
-    </span>
-  ) : (
-    <button
-      type="button"
-      onClick={() =>
-        router.push(`/work-orders/new?maintenanceTaskId=${task.id}`)
-      }
-      className="rounded-lg bg-[#102A43] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b2033]"
-    >
-      Create Work Order
-    </button>
-  )}
+  <input
+    type="date"
+    value={task.completed_date ?? ""}
+    onChange={(event) =>
+      setTasks((currentTasks) =>
+        currentTasks.map((item) =>
+          item.id === task.id
+            ? {
+                ...item,
+                completed_date: event.target.value || null,
+              }
+            : item
+        )
+      )
+    }
+    className="rounded-md border border-gray-300 px-2 py-2 text-sm"
+  />
 </td>
+
+<td className="px-6 py-5">
+  <textarea
+    value={task.work_order_completion_notes ?? ""}
+    onChange={(event) =>
+      setTasks((currentTasks) =>
+        currentTasks.map((item) =>
+          item.id === task.id
+            ? {
+                ...item,
+                work_order_completion_notes: event.target.value,
+              }
+            : item
+        )
+      )
+    }
+    placeholder={
+      task.work_order_id
+        ? "Describe work completed..."
+        : "Create a work order to save notes"
+    }
+    disabled={!task.work_order_id}
+    rows={2}
+    className="w-56 rounded-md border border-gray-300 px-3 py-2 text-sm disabled:bg-gray-100"
+  />
+</td>
+  
+<td className="px-6 py-5">
+    <div className="flex flex-col items-start gap-2">
+      {task.work_order_id ? (
+        <span className="text-sm font-medium text-green-700">
+          Work Order Created
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={() =>
+            router.push(`/work-orders/new?maintenanceTaskId=${task.id}`)
+          }
+          className="rounded-lg bg-[#102A43] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0b2033]"
+        >
+          Create Work Order
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={() => handleSaveCompletionDetails(task.id)}
+        disabled={updatingTaskId === task.id}
+        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+      >
+        {updatingTaskId === task.id ? "Saving..." : "Save Details"}
+      </button>
+    </div>
+  </td>
                     </tr>
                   ))}
                 </tbody>

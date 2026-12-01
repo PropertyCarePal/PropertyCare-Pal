@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase";
 import ClientSidebar from "@/components/ClientSidebar";
@@ -18,7 +18,7 @@ type Property = {
   name: string;
 };
 
-export default function ClientNewWorkOrderPage() {
+function ClientNewWorkOrderContent() {
   const supabase = getSupabaseClient();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -451,5 +451,18 @@ export default function ClientNewWorkOrderPage() {
         </main>
       </div>
     </div>
+  );
+}
+export default function ClientNewWorkOrderPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-gray-100">
+          <p className="text-gray-600">Loading work order form...</p>
+        </div>
+      }
+    >
+      <ClientNewWorkOrderContent />
+    </Suspense>
   );
 }
