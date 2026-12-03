@@ -37,11 +37,15 @@ jobs:
       - name: Apply baseline migrations
         run: |
           supabase db reset --local
-
-      - name: Apply invoice migration V4
-        run: |
-          supabase db query --local --file database/invoice-migration/propertycarepal_invoice_migration_review_v4.sql
-
+          - name: Install PostgreSQL client
+          run: |
+            sudo apt-get update
+            sudo apt-get install --yes postgresql-client
+            - name: Apply invoice migration V4
+            run: |
+              psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+                --set ON_ERROR_STOP=1 \
+                --file database/invoice-migration/propertycarepal_invoice_migration_review_v4.sql
       - name: Verify invoice database objects
         run: |
           supabase db query --local "
