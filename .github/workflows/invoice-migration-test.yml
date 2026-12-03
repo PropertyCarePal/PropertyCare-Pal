@@ -54,13 +54,4 @@ jobs:
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
-            --command "
-              SELECT table_name, table_type
-              FROM information_schema.tables
-              WHERE table_schema = 'public'
-                AND (
-                  table_name LIKE 'invoice%'
-                  OR table_name LIKE 'recurring_invoice%'
-                )
-              ORDER BY table_name;
-            "
+            --file database/invoice-migration/verify_invoice_migration.sql
