@@ -56,8 +56,14 @@ jobs:
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/verify_invoice_migration.sql
 
-      - name: Run invoice runtime tests
+      - name: Run invoice numbering and activity tests
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/test_invoice_runtime.sql
+
+      - name: Run invoice line item tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file database/invoice-migration/test_invoice_line_items.sql
