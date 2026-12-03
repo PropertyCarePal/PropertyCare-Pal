@@ -55,3 +55,9 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/verify_invoice_migration.sql
+
+      - name: Run invoice runtime tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file database/invoice-migration/test_invoice_runtime.sql
