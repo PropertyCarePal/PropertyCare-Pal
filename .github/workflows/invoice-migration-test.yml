@@ -1,0 +1,56 @@
+name: Invoice Migration Isolated Test
+
+on:
+  push:
+    branches:
+      - invoice-migration-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-invoice-migration:
+    name: Test baseline and invoice migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Prepare empty seed file
+        run: |
+          if [ ! -f supabase/seed.sql ]; then
+            touch supabase/seed.sql
+          fi
+
+      - name: Start isolated Supabase database
+        run: |
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
+
+      - name: Apply baseline migrations
+        run: |
+          supabase db reset --local
+
+      - name: Apply invoice migration V4
+        run: |
+          supabase db query --local --file database/invoice-migration/propertycarepal_invoice_migration_review_v4.sql
+
+      - name: Verify invoice database objects
+        run: |
+          supabase db query --local "
+            SELECT table_name, table_type
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND (
+                table_name LIKE 'invoice%'
+                OR table_name LIKE 'recurring_invoice%'
+              )
+            ORDER BY table_name;
+          "
