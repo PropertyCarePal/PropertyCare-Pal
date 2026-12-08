@@ -44,6 +44,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
+      - name: Inspect Supabase auth users schema
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --command "SELECT column_name, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'auth' AND table_name = 'users' ORDER BY ordinal_position;"
+
       - name: Apply invoice migration V4
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
@@ -74,7 +80,6 @@ jobs:
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/test_invoice_payments.sql
 
-
       - name: Run invoice credit note tests
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
@@ -86,6 +91,7 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/test_invoice_relationships.sql
+
       - name: Run invoice lifecycle and status transition tests
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
