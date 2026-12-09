@@ -1,4 +1,4 @@
-﻿
+
 name: Invoice Migration Isolated Test
 
 on:
@@ -31,10 +31,16 @@ jobs:
             touch supabase/seed.sql
           fi
 
+      - name: Check PostgreSQL port availability
+        run: |
+          echo "Checking port 54322..."
+          sudo ss -ltnp | grep ':54322' || true
+          echo "Checking Docker containers..."
+          docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+
       - name: Start isolated Supabase database
         run: |
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
-
       - name: Apply baseline migrations
         run: |
           supabase db reset
