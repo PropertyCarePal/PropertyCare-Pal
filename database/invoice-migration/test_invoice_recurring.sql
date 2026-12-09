@@ -401,7 +401,31 @@ BEGIN
     -- --------------------------------------------------------
     -- 8. Verify retry returns the original January invoice.
     -- --------------------------------------------------------
+    RAISE NOTICE 'Retry diagnostic: auth.uid() = %, expected admin = %',
+        auth.uid(), v_admin_id;
 
+    RAISE NOTICE 'Retry diagnostic: admin profile = %',
+        (
+            SELECT jsonb_build_object(
+                'id', p.id,
+                'organization_id', p.organization_id,
+                'role', p.role
+            )
+            FROM public.profiles p
+            WHERE p.id = v_admin_id
+        );
+
+    RAISE NOTICE 'Retry diagnostic: template = %',
+        (
+            SELECT jsonb_build_object(
+                'id', t.id,
+                'organization_id', t.organization_id,
+                'active', t.active,
+                'next_invoice_date', t.next_invoice_date
+            )
+            FROM public.recurring_invoice_templates t
+            WHERE t.id = v_template_id
+        );
     v_retry_invoice_id := public.generate_recurring_invoice_draft(
         v_template_id,
         DATE '2027-01-31'
