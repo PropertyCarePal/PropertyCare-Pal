@@ -426,6 +426,22 @@ BEGIN
             FROM public.recurring_invoice_templates t
             WHERE t.id = v_template_id
         );
+AISE NOTICE 'Retry diagnostic: January run = %',
+        (
+            SELECT jsonb_agg(
+                jsonb_build_object(
+                    'id', r.id,
+                    'organization_id', r.organization_id,
+                    'template_id', r.template_id,
+                    'scheduled_date', r.scheduled_date,
+                    'invoice_id', r.invoice_id,
+                    'status', r.status
+                )
+            )
+            FROM public.recurring_invoice_runs r
+            WHERE r.template_id = v_template_id
+              AND r.scheduled_date = DATE '2027-01-31'
+        );
     v_retry_invoice_id := public.generate_recurring_invoice_draft(
         v_template_id,
         DATE '2027-01-31'
