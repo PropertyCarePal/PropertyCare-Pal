@@ -30,6 +30,12 @@ DECLARE
     v_anchor_day smallint;
     v_active boolean;
     v_total numeric(12,2);
+
+    -- Additional recurrence test variables.
+    v_check_template_id uuid;
+    v_check_invoice_id uuid;
+    v_check_next_date date;
+    v_leap_invoice_id uuid;
 BEGIN
     -- --------------------------------------------------------
     -- 1. Create organization, property, and test auth users.
@@ -587,6 +593,192 @@ BEGIN
         RAISE EXCEPTION
             'Failed empty-template generation incorrectly changed the template schedule.';
     END IF;
+
+    -- --------------------------------------------------------
+    -- 13. Verify weekly recurrence.
+    -- --------------------------------------------------------
+
+    -- Weekly: January 4 advances to January 11.
+    INSERT INTO public.recurring_invoice_templates (
+        organization_id, property_id, billing_name,
+        frequency, start_date, next_invoice_date, active
+    )
+    VALUES (
+        v_org_id, v_property_id, 'Weekly Test',
+        'weekly', DATE '2027-01-04',
+        DATE '2027-01-04', true
+    )
+    RETURNING id INTO v_check_template_id;
+
+    INSERT INTO public.recurring_invoice_template_items (
+        organization_id, template_id, description,
+        quantity, unit_price, tax_rate
+    )
+    VALUES (
+        v_org_id, v_check_template_id, 'Weekly Service',
+        1, 50.00, 0
+    );
+
+    v_check_invoice_id :=
+        public.generate_recurring_invoice_draft(
+            v_check_template_id, DATE '2027-01-04'
+        );
+
+    SELECT next_invoice_date
+    INTO v_check_next_date
+    FROM public.recurring_invoice_templates
+    WHERE id = v_check_template_id;
+
+    IF v_check_invoice_id IS NULL
+       OR v_check_next_date <> DATE '2027-01-11' THEN
+        RAISE EXCEPTION
+            'Weekly recurrence failed. Expected January 11, got %.',
+            v_check_next_date;
+    END IF;
+
+    -- ----------------------------------------------------
+    -- 14. Verify quarterly recurrence.
+    -- ----------------------------------------------------
+
+    INSERT INTO public.recurring_invoice_templates (
+        organization_id, property_id, billing_name,
+        frequency, start_date, next_invoice_date, active
+    )
+    VALUES (
+        v_org_id, v_property_id, 'Quarterly Test',
+        'quarterly', DATE '2027-01-31',
+        DATE '2027-01-31', true
+    )
+    RETURNING id INTO v_check_template_id;
+
+    INSERT INTO public.recurring_invoice_template_items (
+        organization_id, template_id, description,
+        quantity, unit_price, tax_rate
+    )
+    VALUES (
+        v_org_id, v_check_template_id, 'Quarterly Service',
+        1, 150.00, 0
+    );
+
+    v_check_invoice_id :=
+        public.generate_recurring_invoice_draft(
+            v_check_template_id, DATE '2027-01-31'
+        );
+
+    SELECT next_invoice_date
+    INTO v_check_next_date
+    FROM public.recurring_invoice_templates
+    WHERE id = v_check_template_id;
+
+    IF v_check_invoice_id IS NULL
+       OR v_check_next_date <> DATE '2027-04-30' THEN
+        RAISE EXCEPTION
+            'Quarterly recurrence failed. Expected April 30, got %.',
+            v_check_next_date;
+    END IF;
+
+    -- ----------------------------------------------------
+    -- 15. Verify monthly leap-year handling.
+    -- ----------------------------------------------------
+
+    INSERT INTO public.recurring_invoice_templates (
+        organization_id, property_id, billing_name,
+        frequency, start_date, next_invoice_date, active
+    )
+    VALUES (
+        v_org_id, v_property_id, 'Leap Year Monthly Test',
+        'monthly', DATE '2028-01-31',
+        DATE '2028-01-31', true
+    )
+    RETURNING id INTO v_check_template_id;
+
+    INSERT INTO public.recurring_invoice_template_items (
+        organization_id, template_id, description,
+        quantity, unit_price, tax_rate
+    )
+    VALUES (
+        v_org_id, v_check_template_id, 'Leap Year Service',
+        1, 50.00, 0
+    );
+
+    v_leap_invoice_id :=
+        public.generate_recurring_invoice_draft(
+            v_check_template_id, DATE '2028-01-31'
+        );
+
+    SELECT next_invoice_date
+    INTO v_check_next_date
+    FROM public.recurring_invoice_templates
+    WHERE id = v_check_template_id;
+
+    IF v_leap_invoice_id IS NULL
+       OR v_check_next_date <> DATE '2028-02-29' THEN
+        RAISE EXCEPTION
+            'Leap-year February advancement failed. Expected February 29, got %.',
+            v_check_next_date;
+    END IF;
+
+    -- February 29 must preserve the original day-31 anchor.
+    v_check_invoice_id :=
+        public.generate_recurring_invoice_draft(
+            v_check_template_id, DATE '2028-02-29'
+        );
+
+    SELECT next_invoice_date
+    INTO v_check_next_date
+    FROM public.recurring_invoice_templates
+    WHERE id = v_check_template_id;
+
+    IF v_check_invoice_id IS NULL
+       OR v_check_next_date <> DATE '2028-03-31' THEN
+        RAISE EXCEPTION
+            'Leap-year March advancement failed. Expected March 31, got %.',
+            v_check_next_date;
+    END IF;
+
+    -- ----------------------------------------------------
+    -- 16. Verify annual recurrence across leap day.
+    -- ----------------------------------------------------
+
+    INSERT INTO public.recurring_invoice_templates (
+        organization_id, property_id, billing_name,
+        frequency, start_date, next_invoice_date, active
+    )
+    VALUES (
+        v_org_id, v_property_id, 'Annual Leap Year Test',
+        'annually', DATE '2028-02-29',
+        DATE '2028-02-29', true
+    )
+    RETURNING id INTO v_check_template_id;
+
+    INSERT INTO public.recurring_invoice_template_items (
+        organization_id, template_id, description,
+        quantity, unit_price, tax_rate
+    )
+    VALUES (
+        v_org_id, v_check_template_id, 'Annual Service',
+        1, 500.00, 0
+    );
+
+    v_check_invoice_id :=
+        public.generate_recurring_invoice_draft(
+            v_check_template_id, DATE '2028-02-29'
+        );
+
+    SELECT next_invoice_date
+    INTO v_check_next_date
+    FROM public.recurring_invoice_templates
+    WHERE id = v_check_template_id;
+
+    IF v_check_invoice_id IS NULL
+       OR v_check_next_date <> DATE '2029-02-28' THEN
+        RAISE EXCEPTION
+            'Annual leap-year advancement failed. Expected February 28, 2029, got %.',
+            v_check_next_date;
+    END IF;
+
+    RAISE NOTICE
+        'Weekly, quarterly, monthly leap-year, and annual recurrence tests passed.';
 
     RAISE NOTICE
         'Runtime Test 7 passed: recurring invoice authorization, generation, billing snapshots, line items, monthly date advancement, month-end anchoring, retry idempotency, inactive templates, and empty-template rollback verified.';
