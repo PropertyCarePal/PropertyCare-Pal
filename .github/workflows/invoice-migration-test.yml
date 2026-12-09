@@ -1,4 +1,4 @@
-
+﻿
 name: Invoice Migration Isolated Test
 
 on:
@@ -97,3 +97,8 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/test_invoice_lifecycle.sql
+      - name: Run recurring invoice generation tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file database/invoice-migration/test_invoice_recurring.sql
