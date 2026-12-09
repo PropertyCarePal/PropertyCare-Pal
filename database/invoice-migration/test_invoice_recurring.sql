@@ -426,7 +426,7 @@ BEGIN
             FROM public.recurring_invoice_templates t
             WHERE t.id = v_template_id
         );
-AISE NOTICE 'Retry diagnostic: January run = %',
+    RAISE NOTICE 'Retry diagnostic: January run = %',
         (
             SELECT jsonb_agg(
                 jsonb_build_object(
