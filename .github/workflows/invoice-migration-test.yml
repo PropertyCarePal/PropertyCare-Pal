@@ -62,6 +62,12 @@ jobs:
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/propertycarepal_invoice_migration_review_v4.sql
 
+      - name: Inspect Supabase Storage objects schema
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --command "SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'storage' AND table_name = 'objects' ORDER BY ordinal_position;"
+
       - name: Verify invoice database objects
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
