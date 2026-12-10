@@ -1,6 +1,6 @@
 -- ============================================================
--- PROPERTYCARE PAL — INVOICE MODULE DATABASE MIGRATION
--- Consolidated corrected review draft v4 — NOT YET EXECUTED
+-- PROPERTYCARE PAL - INVOICE MODULE DATABASE MIGRATION
+-- Consolidated corrected review draft v4 - NOT YET EXECUTED
 --
 -- IMPORTANT:
 -- 1. Review this entire file before running it.
@@ -1416,6 +1416,7 @@ DECLARE
     v_billing_address text;
     v_invoice_id uuid;
     v_run_id uuid;
+    v_run_status text;
     v_uid uuid;
     v_next_date date;
 BEGIN
@@ -1430,20 +1431,51 @@ BEGIN
         RAISE EXCEPTION 'Only an organization administrator may generate recurring invoices.';
     END IF;
 
-    SELECT t.organization_id, t.property_id, t.client_profile_id,
-           t.billing_name, t.billing_email, t.billing_phone, t.billing_address
-    INTO v_org_id, v_property_id, v_client_id,
-         v_billing_name, v_billing_email, v_billing_phone, v_billing_address
+    -- Lock the template first and verify that the caller is an
+    -- administrator in the template's organization.
+    SELECT t.organization_id
+    INTO v_org_id
     FROM public.recurring_invoice_templates t
     JOIN public.profiles p
       ON p.organization_id = t.organization_id
      AND p.id = v_uid
      AND p.role = 'Admin'
     WHERE t.id = p_template_id
+    FOR UPDATE OF t;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Active recurring template not found or scheduled date does not match its next invoice date.';
+    END IF;
+
+    -- Return an existing generated invoice before checking the
+    -- template's next date. This makes retries idempotent.
+    SELECT r.invoice_id, r.status
+    INTO v_invoice_id, v_run_status
+    FROM public.recurring_invoice_runs r
+    WHERE r.organization_id = v_org_id
+      AND r.template_id = p_template_id
+      AND r.scheduled_date = p_scheduled_date;
+
+    IF FOUND THEN
+        IF v_run_status = 'generated' AND v_invoice_id IS NOT NULL THEN
+            RETURN v_invoice_id;
+        END IF;
+
+        RAISE EXCEPTION 'This recurring invoice occurrence already has a run record that is not fully generated.';
+    END IF;
+
+    -- No prior run exists. Confirm that this is the next eligible
+    -- occurrence and load the billing snapshot.
+    SELECT t.property_id, t.client_profile_id,
+           t.billing_name, t.billing_email, t.billing_phone, t.billing_address
+    INTO v_property_id, v_client_id,
+         v_billing_name, v_billing_email, v_billing_phone, v_billing_address
+    FROM public.recurring_invoice_templates t
+    WHERE t.id = p_template_id
+      AND t.organization_id = v_org_id
       AND t.active = true
       AND t.next_invoice_date = p_scheduled_date
-      AND (t.end_date IS NULL OR p_scheduled_date <= t.end_date)
-    FOR UPDATE OF t;
+      AND (t.end_date IS NULL OR p_scheduled_date <= t.end_date);
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Active recurring template not found or scheduled date does not match its next invoice date.';
@@ -1458,13 +1490,14 @@ BEGIN
     RETURNING id INTO v_run_id;
 
     IF v_run_id IS NULL THEN
-        SELECT invoice_id INTO v_invoice_id
+        SELECT invoice_id, status
+        INTO v_invoice_id, v_run_status
         FROM public.recurring_invoice_runs
         WHERE organization_id = v_org_id
           AND template_id = p_template_id
           AND scheduled_date = p_scheduled_date;
 
-        IF v_invoice_id IS NOT NULL THEN
+        IF v_run_status = 'generated' AND v_invoice_id IS NOT NULL THEN
             RETURN v_invoice_id;
         END IF;
 

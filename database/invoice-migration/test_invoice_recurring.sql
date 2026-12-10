@@ -399,6 +399,34 @@ BEGIN
     END IF;
 
     -- --------------------------------------------------------
+    -- 8. Verify retry returns the original January invoice.
+    -- --------------------------------------------------------
+
+    v_retry_invoice_id := public.generate_recurring_invoice_draft(
+        v_template_id,
+        DATE '2027-01-31'
+    );
+
+    IF v_retry_invoice_id IS NULL
+       OR v_retry_invoice_id <> v_invoice_id THEN
+        RAISE EXCEPTION
+            'Retry did not return the original January invoice. Original: %, retry: %.',
+            v_invoice_id,
+            v_retry_invoice_id;
+    END IF;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM public.recurring_invoice_runs
+    WHERE organization_id = v_org_id
+      AND template_id = v_template_id
+      AND scheduled_date = DATE '2027-01-31';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Retry created a duplicate January recurring invoice run.';
+    END IF;
+
     -- 9. Generate February 28 and verify March 31 advancement.
     -- --------------------------------------------------------
 
