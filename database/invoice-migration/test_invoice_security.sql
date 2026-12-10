@@ -215,6 +215,23 @@ VALUES (
     '20000000-0000-0000-0000-000000000004'
 );
 
+INSERT INTO public.invoice_items (
+    organization_id,
+    invoice_id,
+    description,
+    quantity,
+    unit_price,
+    tax_rate
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000002',
+    '40000000-0000-0000-0000-000000000003',
+    'Security test service',
+    1,
+    100.00,
+    0
+);
+
 UPDATE public.invoices
 SET status = 'sent'
 WHERE id = '40000000-0000-0000-0000-000000000003';
