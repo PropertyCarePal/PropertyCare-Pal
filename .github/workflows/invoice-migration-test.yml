@@ -31,10 +31,13 @@ jobs:
             touch supabase/seed.sql
           fi
 
-      - name: Check PostgreSQL port availability
+      - name: Check Supabase port availability
         run: |
-          echo "Checking port 54322..."
-          sudo ss -ltnp | grep ':54322' || true
+          for port in 54320 54321 54322 54323 54324 54325 54326 54327 54328 54329; do
+            echo "Checking port $port..."
+            sudo ss -ltnp | grep ":$port " || true
+          done
+
           echo "Checking Docker containers..."
           docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
