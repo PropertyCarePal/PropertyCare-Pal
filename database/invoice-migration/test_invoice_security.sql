@@ -1,0 +1,617 @@
+﻿-- PropertyCare Pal
+-- Runtime Security Test: Invoice RLS and private Storage access
+-- Uses real authenticated/anon database roles.
+-- All fixture data is rolled back at the end.
+
+BEGIN;
+
+-- ------------------------------------------------------------
+-- 1. Create isolated organizations, users, properties and links.
+-- ------------------------------------------------------------
+
+INSERT INTO public.organizations (id, name)
+VALUES
+(
+    '10000000-0000-0000-0000-000000000001',
+    'Invoice Security Test Organization A'
+),
+(
+    '10000000-0000-0000-0000-000000000002',
+    'Invoice Security Test Organization B'
+);
+
+INSERT INTO auth.users (
+    id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    is_sso_user, is_anonymous
+)
+VALUES
+(
+    '20000000-0000-0000-0000-000000000001',
+    'authenticated', 'authenticated', 'security-admin-a@example.invalid',
+    '', now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false, false
+),
+(
+    '20000000-0000-0000-0000-000000000002',
+    'authenticated', 'authenticated', 'security-client-a@example.invalid',
+    '', now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false, false
+),
+(
+    '20000000-0000-0000-0000-000000000003',
+    'authenticated', 'authenticated', 'security-unassigned-a@example.invalid',
+    '', now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false, false
+),
+(
+    '20000000-0000-0000-0000-000000000004',
+    'authenticated', 'authenticated', 'security-admin-b@example.invalid',
+    '', now(), '{}'::jsonb, '{}'::jsonb, now(), now(), false, false
+);
+
+INSERT INTO public.profiles (
+    id, organization_id, full_name, role
+)
+VALUES
+(
+    '20000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    'Security Test Admin A', 'Admin'
+),
+(
+    '20000000-0000-0000-0000-000000000002',
+    '10000000-0000-0000-0000-000000000001',
+    'Security Test Client A', 'Client'
+),
+(
+    '20000000-0000-0000-0000-000000000003',
+    '10000000-0000-0000-0000-000000000001',
+    'Security Test Unassigned Client A', 'Client'
+),
+(
+    '20000000-0000-0000-0000-000000000004',
+    '10000000-0000-0000-0000-000000000002',
+    'Security Test Admin B', 'Admin'
+);
+
+INSERT INTO public.properties (
+    id, organization_id, name
+)
+VALUES
+(
+    '30000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    'Security Test Property A'
+),
+(
+    '30000000-0000-0000-0000-000000000002',
+    '10000000-0000-0000-0000-000000000002',
+    'Security Test Property B'
+);
+
+-- Only Client A is linked to Property A.
+INSERT INTO public.client_properties (
+    organization_id, profile_id, property_id, role
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    '30000000-0000-0000-0000-000000000001',
+    'owner'
+);
+
+-- ------------------------------------------------------------
+-- 2. Create an issued customer invoice with real related rows.
+-- ------------------------------------------------------------
+
+INSERT INTO public.invoices (
+    id, organization_id, direction, property_id,
+    client_profile_id, billing_name, created_by
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    'customer',
+    '30000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    'Security Test Client A',
+    '20000000-0000-0000-0000-000000000001'
+);
+
+INSERT INTO public.invoice_items (
+    organization_id, invoice_id, description,
+    quantity, unit_price, tax_rate
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    'Security test service',
+    2, 100.00, 0
+);
+
+UPDATE public.invoices
+SET status = 'sent'
+WHERE id = '40000000-0000-0000-0000-000000000001';
+
+-- A partial payment creates a real payment-history row.
+INSERT INTO public.invoice_payments (
+    organization_id, invoice_id, payment_type,
+    amount, payment_method, recorded_by
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    'received', 25.00, 'test',
+    '20000000-0000-0000-0000-000000000001'
+);
+
+-- Create and issue a credit note linked to the customer invoice.
+INSERT INTO public.invoices (
+    id, organization_id, direction, document_type,
+    property_id, client_profile_id, billing_name,
+    related_invoice_id, created_by
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000004',
+    '10000000-0000-0000-0000-000000000001',
+    'customer', 'credit_note',
+    '30000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    'Security Test Client A',
+    '40000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000001'
+);
+
+INSERT INTO public.invoice_items (
+    organization_id, invoice_id, description,
+    quantity, unit_price, tax_rate
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000004',
+    'Security test credit',
+    1, 50.00, 0
+);
+
+UPDATE public.invoices
+SET status = 'sent'
+WHERE id = '40000000-0000-0000-0000-000000000004';
+
+INSERT INTO public.invoice_credit_applications (
+    organization_id, credit_note_id, invoice_id, amount
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000004',
+    '40000000-0000-0000-0000-000000000001',
+    20.00
+);
+
+-- A draft invoice must not be visible to the client.
+INSERT INTO public.invoices (
+    id, organization_id, direction, property_id,
+    client_profile_id, billing_name, created_by
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000002',
+    '10000000-0000-0000-0000-000000000001',
+    'customer',
+    '30000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    'Security Test Draft Client',
+    '20000000-0000-0000-0000-000000000001'
+);
+
+-- An issued invoice in another organization must not be visible.
+INSERT INTO public.invoices (
+    id, organization_id, direction, property_id,
+    client_profile_id, billing_name, created_by
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000003',
+    '10000000-0000-0000-0000-000000000002',
+    'customer',
+    '30000000-0000-0000-0000-000000000002',
+    '20000000-0000-0000-0000-000000000004',
+    'Security Test Client B',
+    '20000000-0000-0000-0000-000000000004'
+);
+
+UPDATE public.invoices
+SET status = 'sent'
+WHERE id = '40000000-0000-0000-0000-000000000003';
+
+-- ------------------------------------------------------------
+-- 3. Create attachment metadata and its private Storage object.
+-- ------------------------------------------------------------
+
+INSERT INTO public.invoice_attachments (
+    organization_id, invoice_id, file_name,
+    storage_path, content_type, file_size, uploaded_by
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    'security-test-invoice.pdf',
+    '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/security-test-invoice.pdf',
+    'application/pdf',
+    1024,
+    '20000000-0000-0000-0000-000000000001'
+);
+
+INSERT INTO storage.objects (bucket_id, name)
+VALUES (
+    'invoice-attachments',
+    '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/security-test-invoice.pdf'
+);
+
+-- ------------------------------------------------------------
+-- 4. Test administrator access under the authenticated role.
+-- ------------------------------------------------------------
+
+SET LOCAL ROLE authenticated;
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-0000-0000-000000000001',
+    true
+);
+
+SELECT set_config(
+    'request.jwt.claims',
+    '{"sub":"20000000-0000-0000-0000-000000000001","role":"authenticated"}',
+    true
+);
+
+DO $$
+DECLARE
+    v_count integer;
+BEGIN
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE organization_id = '10000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 3 THEN
+        RAISE EXCEPTION
+            'Admin RLS test failed: expected 3 invoices in own organization, found %.',
+            v_count;
+    END IF;
+
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE organization_id = '10000000-0000-0000-0000-000000000002';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Admin isolation test failed: Admin A can see % invoices in Organization B.',
+            v_count;
+    END IF;
+
+    SELECT count(*) INTO v_count
+    FROM public.invoice_attachments
+    WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Admin attachment metadata test failed: expected 1 row, found %.',
+            v_count;
+    END IF;
+
+    SELECT count(*) INTO v_count
+    FROM storage.objects
+    WHERE bucket_id = 'invoice-attachments'
+      AND name =
+        '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/security-test-invoice.pdf';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Admin Storage access test failed: expected 1 object, found %.',
+            v_count;
+    END IF;
+END;
+$$;
+
+RESET ROLE;
+
+-- ------------------------------------------------------------
+-- 5. Test assigned client read access and write restrictions.
+-- ------------------------------------------------------------
+
+SET LOCAL ROLE authenticated;
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-0000-0000-000000000002',
+    true
+);
+
+SELECT set_config(
+    'request.jwt.claims',
+    '{"sub":"20000000-0000-0000-0000-000000000002","role":"authenticated"}',
+    true
+);
+
+DO $$
+DECLARE
+    v_count integer;
+    v_rows integer;
+    v_denied boolean;
+BEGIN
+    -- Client can see their issued invoice.
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE id = '40000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Client invoice read test failed: expected issued invoice to be visible.';
+    END IF;
+
+    -- Client cannot see their draft invoice.
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE id = '40000000-0000-0000-0000-000000000002';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client draft isolation test failed: draft invoice is visible.';
+    END IF;
+
+    -- Client cannot see another organization's invoice.
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE id = '40000000-0000-0000-0000-000000000003';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client organization isolation test failed.';
+    END IF;
+
+    -- Client can read line items for visible invoices.
+    SELECT count(*) INTO v_count
+    FROM public.invoice_items
+    WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Client invoice item test failed: expected 1 row, found %.',
+            v_count;
+    END IF;
+
+    -- Client can read payment history.
+    SELECT count(*) INTO v_count
+    FROM public.invoice_payments
+    WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Client payment history test failed: expected 1 row, found %.',
+            v_count;
+    END IF;
+
+    -- Client can read credit applications for the visible invoice.
+    SELECT count(*) INTO v_count
+    FROM public.invoice_credit_applications
+    WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Client credit application test failed: expected 1 row, found %.',
+            v_count;
+    END IF;
+
+    -- Client can read attachment metadata for the visible invoice.
+    SELECT count(*) INTO v_count
+    FROM public.invoice_attachments
+    WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Client attachment metadata test failed: expected 1 row, found %.',
+            v_count;
+    END IF;
+
+    -- Client can read the matching private Storage object.
+    SELECT count(*) INTO v_count
+    FROM storage.objects
+    WHERE bucket_id = 'invoice-attachments'
+      AND name =
+        '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/security-test-invoice.pdf';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'Client Storage read test failed: expected 1 object, found %.',
+            v_count;
+    END IF;
+
+    -- Client cannot read invoice activity.
+    SELECT count(*) INTO v_count
+    FROM public.invoice_activity
+    WHERE organization_id = '10000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client activity isolation test failed: found % rows.',
+            v_count;
+    END IF;
+
+    -- Client cannot insert invoices.
+    v_denied := false;
+
+    BEGIN
+        INSERT INTO public.invoices (
+            organization_id, direction, property_id,
+            client_profile_id, billing_name
+        )
+        VALUES (
+            '10000000-0000-0000-0000-000000000001',
+            'customer',
+            '30000000-0000-0000-0000-000000000001',
+            '20000000-0000-0000-0000-000000000002',
+            'Unauthorized Client Invoice'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION
+            'Client write test failed: client was able to insert an invoice.';
+    END IF;
+
+    -- Client cannot update an existing invoice.
+    UPDATE public.invoices
+    SET notes = 'Unauthorized client update'
+    WHERE id = '40000000-0000-0000-0000-000000000001';
+
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+
+    IF v_rows <> 0 THEN
+        RAISE EXCEPTION
+            'Client write test failed: client updated an invoice.';
+    END IF;
+
+    -- Client cannot insert attachment metadata.
+    v_denied := false;
+
+    BEGIN
+        INSERT INTO public.invoice_attachments (
+            organization_id, invoice_id, file_name, storage_path
+        )
+        VALUES (
+            '10000000-0000-0000-0000-000000000001',
+            '40000000-0000-0000-0000-000000000001',
+            'unauthorized.pdf',
+            '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/unauthorized.pdf'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION
+            'Client write test failed: client inserted attachment metadata.';
+    END IF;
+
+    -- Client cannot upload an object to the private invoice bucket.
+    v_denied := false;
+
+    BEGIN
+        INSERT INTO storage.objects (bucket_id, name)
+        VALUES (
+            'invoice-attachments',
+            '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/unauthorized-upload.pdf'
+        );
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION
+            'Client Storage write test failed: client inserted an object.';
+    END IF;
+END;
+$$;
+
+RESET ROLE;
+
+-- ------------------------------------------------------------
+-- 6. Test that an unassigned client cannot see the invoice.
+-- ------------------------------------------------------------
+
+SET LOCAL ROLE authenticated;
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '20000000-0000-0000-0000-000000000003',
+    true
+);
+
+SELECT set_config(
+    'request.jwt.claims',
+    '{"sub":"20000000-0000-0000-0000-000000000003","role":"authenticated"}',
+    true
+);
+
+DO $$
+DECLARE
+    v_count integer;
+BEGIN
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE id = '40000000-0000-0000-0000-000000000001';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Unassigned client test failed: unassigned client can see the invoice.';
+    END IF;
+
+    SELECT count(*) INTO v_count
+    FROM storage.objects
+    WHERE bucket_id = 'invoice-attachments';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Unassigned client Storage test failed: found % objects.',
+            v_count;
+    END IF;
+END;
+$$;
+
+RESET ROLE;
+
+-- ------------------------------------------------------------
+-- 7. Test anonymous access to invoice data and private Storage.
+-- ------------------------------------------------------------
+
+SET LOCAL ROLE anon;
+
+SELECT set_config(
+    'request.jwt.claim.sub',
+    '',
+    true
+);
+
+SELECT set_config(
+    'request.jwt.claims',
+    '{"role":"anon"}',
+    true
+);
+
+DO $$
+DECLARE
+    v_count integer;
+    v_denied boolean;
+BEGIN
+    -- Anonymous users must not read invoice records.
+    v_denied := false;
+
+    BEGIN
+        SELECT count(*) INTO v_count
+        FROM public.invoices;
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied AND v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Anonymous invoice access test failed: anon can see % invoices.',
+            v_count;
+    END IF;
+
+    -- Anonymous users must not read objects in the private invoice bucket.
+    SELECT count(*) INTO v_count
+    FROM storage.objects
+    WHERE bucket_id = 'invoice-attachments';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Anonymous Storage test failed: anon can see % invoice objects.',
+            v_count;
+    END IF;
+END;
+$$;
+
+RESET ROLE;
+
+ROLLBACK;
+
+SELECT 'PASS: invoice RLS and private Storage security tests completed.' AS result;
