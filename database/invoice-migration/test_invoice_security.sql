@@ -313,7 +313,67 @@ VALUES (
     'Security Test Draft Client',
     '20000000-0000-0000-0000-000000000001'
 );
+-- An approved invoice must not be visible to the client.
+INSERT INTO public.invoices (
+    id, organization_id, direction, property_id,
+    client_profile_id, billing_name, created_by
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000006',
+    '10000000-0000-0000-0000-000000000001',
+    'customer',
+    '30000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    'Security Test Approved Client',
+    '20000000-0000-0000-0000-000000000001'
+);
 
+INSERT INTO public.invoice_items (
+    organization_id, invoice_id, description,
+    quantity, unit_price, tax_rate
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000006',
+    'Security test approved service',
+    1, 100.00, 0
+);
+
+UPDATE public.invoices
+SET status = 'approved'
+WHERE id = '40000000-0000-0000-0000-000000000006';
+
+
+-- A void invoice must not be visible to the client.
+INSERT INTO public.invoices (
+    id, organization_id, direction, property_id,
+    client_profile_id, billing_name, created_by
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000007',
+    '10000000-0000-0000-0000-000000000001',
+    'customer',
+    '30000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    'Security Test Void Client',
+    '20000000-0000-0000-0000-000000000001'
+);
+
+INSERT INTO public.invoice_items (
+    organization_id, invoice_id, description,
+    quantity, unit_price, tax_rate
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000007',
+    'Security test void service',
+    1, 100.00, 0
+);
+
+UPDATE public.invoices
+SET status = 'void',
+    void_reason = 'Security test fixture'
+WHERE id = '40000000-0000-0000-0000-000000000007';
 -- An issued invoice in another organization must not be visible.
 INSERT INTO public.invoices (
     id, organization_id, direction, property_id,
@@ -400,9 +460,9 @@ BEGIN
     FROM public.invoices
     WHERE organization_id = '10000000-0000-0000-0000-000000000001';
 
-    IF v_count <> 4 THEN
+    IF v_count <> 6 THEN
         RAISE EXCEPTION
-            'Admin RLS test failed: expected 4 invoices in own organization, found %.',
+            'Admin RLS test failed: expected 6 invoices in own organization, found %.',
             v_count;
     END IF;
 
@@ -554,6 +614,25 @@ BEGIN
     IF v_count <> 0 THEN
         RAISE EXCEPTION
             'Client vendor Storage isolation test failed: vendor object is visible.';
+    END IF;
+    -- Client cannot see an approved invoice.
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE id = '40000000-0000-0000-0000-000000000006';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client approved invoice isolation test failed: approved invoice is visible.';
+    END IF;
+
+    -- Client cannot see a void invoice.
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE id = '40000000-0000-0000-0000-000000000007';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client void invoice isolation test failed: void invoice is visible.';
     END IF;
     -- Client cannot see their draft invoice.
     SELECT count(*) INTO v_count
