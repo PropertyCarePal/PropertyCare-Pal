@@ -323,6 +323,43 @@ BEGIN
             'Admin Storage access test failed: expected 1 object, found %.',
             v_count;
     END IF;
+    -- Recurring-run records are readable by admins, but writes
+    -- must go through the SECURITY DEFINER generation function.
+    IF NOT has_table_privilege(
+        current_user,
+        'public.recurring_invoice_runs',
+        'SELECT'
+    ) THEN
+        RAISE EXCEPTION
+            'Recurring-run security test failed: authenticated admin lacks SELECT.';
+    END IF;
+
+    IF has_table_privilege(
+        current_user,
+        'public.recurring_invoice_runs',
+        'INSERT'
+    ) THEN
+        RAISE EXCEPTION
+            'Recurring-run security test failed: direct INSERT is still granted.';
+    END IF;
+
+    IF has_table_privilege(
+        current_user,
+        'public.recurring_invoice_runs',
+        'UPDATE'
+    ) THEN
+        RAISE EXCEPTION
+            'Recurring-run security test failed: direct UPDATE is still granted.';
+    END IF;
+
+    IF NOT has_function_privilege(
+        current_user,
+        'public.generate_recurring_invoice_draft(uuid,date)',
+        'EXECUTE'
+    ) THEN
+        RAISE EXCEPTION
+            'Recurring-run security test failed: generation function EXECUTE is missing.';
+    END IF;
 END;
 $$;
 

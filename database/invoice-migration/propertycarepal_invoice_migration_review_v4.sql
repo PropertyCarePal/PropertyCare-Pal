@@ -1802,13 +1802,7 @@ USING (public.invoice_is_org_admin(organization_id));
 CREATE POLICY recurring_runs_admin_select
 ON public.recurring_invoice_runs FOR SELECT TO authenticated
 USING (public.invoice_is_org_admin(organization_id));
-CREATE POLICY recurring_runs_admin_insert
-ON public.recurring_invoice_runs FOR INSERT TO authenticated
-WITH CHECK (public.invoice_is_org_admin(organization_id));
-CREATE POLICY recurring_runs_admin_update
-ON public.recurring_invoice_runs FOR UPDATE TO authenticated
-USING (public.invoice_is_org_admin(organization_id))
-WITH CHECK (public.invoice_is_org_admin(organization_id));
+
 
 -- ------------------------------------------------------------
 -- 13. Private Supabase Storage bucket and policies
@@ -1996,7 +1990,7 @@ GRANT SELECT ON public.invoice_activity TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.invoice_attachments TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.recurring_invoice_templates TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.recurring_invoice_template_items TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.recurring_invoice_runs TO authenticated;
+GRANT SELECT ON public.recurring_invoice_runs TO authenticated;
 
 -- The balance view uses invoker permissions and underlying RLS.
 GRANT SELECT ON public.invoice_balances TO authenticated;
