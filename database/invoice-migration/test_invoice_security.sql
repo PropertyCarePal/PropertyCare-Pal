@@ -130,7 +130,36 @@ VALUES (
 UPDATE public.invoices
 SET status = 'sent'
 WHERE id = '40000000-0000-0000-0000-000000000001';
+-- A payment cannot be inserted directly as void.
+DO $$
+DECLARE
+    v_rejected boolean := false;
+BEGIN
+    BEGIN
+        INSERT INTO public.invoice_payments (
+            organization_id, invoice_id, payment_type,
+            amount, payment_method, status, void_reason, recorded_by
+        )
+        VALUES (
+            '10000000-0000-0000-0000-000000000001',
+            '40000000-0000-0000-0000-000000000001',
+            'received', 1.00, 'test', 'void',
+            'Direct void insert regression test',
+            '20000000-0000-0000-0000-000000000001'
+        );
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM = 'A payment must be recorded before it can be voided.' THEN
+            v_rejected := true;
+        ELSE
+            RAISE;
+        END IF;
+    END;
 
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'Security test failed: direct void payment insert was accepted.';
+    END IF;
+END;
+$$;
 -- A partial payment creates a real payment-history row.
 INSERT INTO public.invoice_payments (
     organization_id, invoice_id, payment_type,
@@ -174,7 +203,36 @@ VALUES (
 UPDATE public.invoices
 SET status = 'sent'
 WHERE id = '40000000-0000-0000-0000-000000000004';
+-- A credit application cannot be inserted directly as void.
+DO $$
+DECLARE
+    v_rejected boolean := false;
+BEGIN
+    BEGIN
+        INSERT INTO public.invoice_credit_applications (
+            organization_id, credit_note_id, invoice_id,
+            amount, status, void_reason
+        )
+        VALUES (
+            '10000000-0000-0000-0000-000000000001',
+            '40000000-0000-0000-0000-000000000004',
+            '40000000-0000-0000-0000-000000000001',
+            1.00, 'void',
+            'Direct void credit application regression test'
+        );
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM = 'A credit application must be applied before it can be voided.' THEN
+            v_rejected := true;
+        ELSE
+            RAISE;
+        END IF;
+    END;
 
+    IF NOT v_rejected THEN
+        RAISE EXCEPTION 'Security test failed: direct void credit application insert was accepted.';
+    END IF;
+END;
+$$;
 INSERT INTO public.invoice_credit_applications (
     organization_id, credit_note_id, invoice_id, amount
 )

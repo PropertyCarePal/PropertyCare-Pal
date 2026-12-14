@@ -614,7 +614,9 @@ BEGIN
         END IF;
         RETURN NEW;
     END IF;
-
+    IF NEW.status <> 'recorded' THEN
+        RAISE EXCEPTION 'A payment must be recorded before it can be voided.';
+    END IF;
     IF auth.uid() IS NOT NULL THEN
         NEW.recorded_by := auth.uid();
     END IF;
@@ -750,7 +752,9 @@ BEGIN
         END IF;
         RETURN NEW;
     END IF;
-
+    IF NEW.status <> 'applied' THEN
+        RAISE EXCEPTION 'A credit application must be applied before it can be voided.';
+    END IF;
     IF auth.uid() IS NOT NULL THEN
         NEW.applied_by := auth.uid();
     END IF;
