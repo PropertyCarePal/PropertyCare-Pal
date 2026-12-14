@@ -1990,6 +1990,8 @@ GRANT SELECT ON public.invoice_activity TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.invoice_attachments TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.recurring_invoice_templates TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.recurring_invoice_template_items TO authenticated;
+REVOKE ALL PRIVILEGES ON TABLE public.recurring_invoice_runs
+FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.recurring_invoice_runs TO authenticated;
 
 -- The balance view uses invoker permissions and underlying RLS.
