@@ -1,4 +1,4 @@
-﻿-- PropertyCare Pal
+-- PropertyCare Pal
 -- Runtime Security Test: Invoice RLS and private Storage access
 -- Uses real authenticated/anon database roles.
 -- All fixture data is rolled back at the end.
@@ -97,7 +97,63 @@ VALUES (
     '30000000-0000-0000-0000-000000000001',
     'owner'
 );
+-- ------------------------------------------------------------
+-- Create a vendor invoice and related records.
+-- Clients must never see vendor invoice data.
+-- ------------------------------------------------------------
 
+INSERT INTO public.vendors (
+    id, organization_id, company_name
+)
+VALUES (
+    '50000000-0000-0000-0000-000000000001',
+    '10000000-0000-0000-0000-000000000001',
+    'Security Test Vendor'
+);
+
+INSERT INTO public.invoices (
+    id, organization_id, direction,
+    vendor_id, vendor_name, created_by
+)
+VALUES (
+    '40000000-0000-0000-0000-000000000005',
+    '10000000-0000-0000-0000-000000000001',
+    'vendor',
+    '50000000-0000-0000-0000-000000000001',
+    'Security Test Vendor',
+    '20000000-0000-0000-0000-000000000001'
+);
+
+INSERT INTO public.invoice_items (
+    organization_id, invoice_id, description,
+    quantity, unit_price, tax_rate
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000005',
+    'Security test vendor service',
+    1, 150.00, 0
+);
+
+INSERT INTO public.invoice_attachments (
+    organization_id, invoice_id, file_name,
+    storage_path, content_type, file_size, uploaded_by
+)
+VALUES (
+    '10000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000005',
+    'security-test-vendor-invoice.pdf',
+    '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000005/security-test-vendor-invoice.pdf',
+    'application/pdf',
+    1024,
+    '20000000-0000-0000-0000-000000000001'
+);
+
+INSERT INTO storage.objects (bucket_id, name)
+VALUES (
+    'invoice-attachments',
+    '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000005/security-test-vendor-invoice.pdf'
+);
 -- ------------------------------------------------------------
 -- 2. Create an issued customer invoice with real related rows.
 -- ------------------------------------------------------------
@@ -344,9 +400,9 @@ BEGIN
     FROM public.invoices
     WHERE organization_id = '10000000-0000-0000-0000-000000000001';
 
-    IF v_count <> 3 THEN
+    IF v_count <> 4 THEN
         RAISE EXCEPTION
-            'Admin RLS test failed: expected 3 invoices in own organization, found %.',
+            'Admin RLS test failed: expected 4 invoices in own organization, found %.',
             v_count;
     END IF;
 
@@ -456,7 +512,49 @@ BEGIN
         RAISE EXCEPTION
             'Client invoice read test failed: expected issued invoice to be visible.';
     END IF;
+    -- Client cannot see a vendor invoice in their own organization.
+    SELECT count(*) INTO v_count
+    FROM public.invoices
+    WHERE id = '40000000-0000-0000-0000-000000000005';
 
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client vendor invoice isolation test failed: vendor invoice is visible.';
+    END IF;
+
+    -- Client cannot see vendor invoice line items.
+    SELECT count(*) INTO v_count
+    FROM public.invoice_items
+    WHERE invoice_id = '40000000-0000-0000-0000-000000000005';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client vendor invoice item isolation test failed: found % rows.',
+            v_count;
+    END IF;
+
+    -- Client cannot see vendor invoice attachment metadata.
+    SELECT count(*) INTO v_count
+    FROM public.invoice_attachments
+    WHERE invoice_id = '40000000-0000-0000-0000-000000000005';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client vendor attachment isolation test failed: found % rows.',
+            v_count;
+    END IF;
+
+    -- Client cannot see the vendor invoice Storage object.
+    SELECT count(*) INTO v_count
+    FROM storage.objects
+    WHERE bucket_id = 'invoice-attachments'
+      AND name =
+        '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000005/security-test-vendor-invoice.pdf';
+
+    IF v_count <> 0 THEN
+        RAISE EXCEPTION
+            'Client vendor Storage isolation test failed: vendor object is visible.';
+    END IF;
     -- Client cannot see their draft invoice.
     SELECT count(*) INTO v_count
     FROM public.invoices
