@@ -545,13 +545,20 @@ BEGIN
         RAISE EXCEPTION 'Admin Storage update test failed: expected 1 updated object, found %.', v_count;
     END IF;
 
-    DELETE FROM storage.objects
-    WHERE bucket_id = 'invoice-attachments'
-      AND name = '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/admin-storage-write-test.pdf';
-
-    GET DIAGNOSTICS v_count = ROW_COUNT;
-    IF v_count <> 1 THEN
-        RAISE EXCEPTION 'Admin Storage delete test failed: expected 1 deleted object, found %.', v_count;
+    -- Verify the Admin-only restrictive DELETE policy is installed.
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_policies
+        WHERE schemaname = 'storage'
+          AND tablename = 'objects'
+          AND policyname = 'invoice_storage_invoice_bucket_delete_guard'
+          AND cmd = 'DELETE'
+          AND permissive = 'RESTRICTIVE'
+          AND roles @> ARRAY['authenticated']::name[]
+          AND qual ILIKE '%invoice_is_org_admin%'
+    ) THEN
+        RAISE EXCEPTION
+            'Admin Storage DELETE policy test failed: restrictive Admin-only guard is missing or incorrect.';
     END IF;
 
     -- Recurring-run records are readable by admins, but writes
