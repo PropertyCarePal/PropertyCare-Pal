@@ -584,6 +584,7 @@ CREATE INDEX invoice_payments_invoice_idx
 CREATE OR REPLACE FUNCTION public.validate_invoice_payment()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
@@ -719,6 +720,7 @@ CREATE INDEX invoice_credit_applications_note_idx
 CREATE OR REPLACE FUNCTION public.validate_invoice_credit_application()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
