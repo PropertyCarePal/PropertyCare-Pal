@@ -1825,6 +1825,10 @@ DROP POLICY IF EXISTS invoice_storage_admin_insert ON storage.objects;
 DROP POLICY IF EXISTS invoice_storage_admin_update ON storage.objects;
 DROP POLICY IF EXISTS invoice_storage_admin_delete ON storage.objects;
 DROP POLICY IF EXISTS invoice_storage_invoice_bucket_guard ON storage.objects;
+DROP POLICY IF EXISTS invoice_storage_invoice_bucket_select_guard ON storage.objects;
+DROP POLICY IF EXISTS invoice_storage_invoice_bucket_insert_guard ON storage.objects;
+DROP POLICY IF EXISTS invoice_storage_invoice_bucket_update_guard ON storage.objects;
+DROP POLICY IF EXISTS invoice_storage_invoice_bucket_delete_guard ON storage.objects;
 DROP POLICY IF EXISTS invoice_storage_invoice_bucket_anon_guard ON storage.objects;
 
 -- Paths must be: organization_uuid/invoice_uuid/filename
@@ -1909,12 +1913,13 @@ USING (
     )
 );
 
--- Restrictive guard: PostgreSQL combines permissive policies with OR.
--- This additional restrictive policy ensures that no broader existing
--- Storage policy can grant access to this invoice bucket accidentally.
-CREATE POLICY invoice_storage_invoice_bucket_guard
+-- Restrictive guards: PostgreSQL combines permissive policies with OR.
+-- These operation-specific policies prevent broader Storage policies
+-- from granting unauthorized access to the invoice bucket.
+
+CREATE POLICY invoice_storage_invoice_bucket_select_guard
 ON storage.objects AS RESTRICTIVE
-FOR ALL TO authenticated
+FOR SELECT TO authenticated
 USING (
     bucket_id <> 'invoice-attachments'
     OR (
@@ -1930,8 +1935,59 @@ USING (
               )
         )
     )
+);
+
+CREATE POLICY invoice_storage_invoice_bucket_insert_guard
+ON storage.objects AS RESTRICTIVE
+FOR INSERT TO authenticated
+WITH CHECK (
+    bucket_id <> 'invoice-attachments'
+    OR (
+        name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$'
+        AND EXISTS (
+            SELECT 1
+            FROM public.invoices i
+            WHERE i.organization_id::text = split_part(name, '/', 1)
+              AND i.id::text = split_part(name, '/', 2)
+              AND public.invoice_is_org_admin(i.organization_id)
+        )
+    )
+);
+
+CREATE POLICY invoice_storage_invoice_bucket_update_guard
+ON storage.objects AS RESTRICTIVE
+FOR UPDATE TO authenticated
+USING (
+    bucket_id <> 'invoice-attachments'
+    OR (
+        name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$'
+        AND EXISTS (
+            SELECT 1
+            FROM public.invoices i
+            WHERE i.organization_id::text = split_part(name, '/', 1)
+              AND i.id::text = split_part(name, '/', 2)
+              AND public.invoice_is_org_admin(i.organization_id)
+        )
+    )
 )
 WITH CHECK (
+    bucket_id <> 'invoice-attachments'
+    OR (
+        name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$'
+        AND EXISTS (
+            SELECT 1
+            FROM public.invoices i
+            WHERE i.organization_id::text = split_part(name, '/', 1)
+              AND i.id::text = split_part(name, '/', 2)
+              AND public.invoice_is_org_admin(i.organization_id)
+        )
+    )
+);
+
+CREATE POLICY invoice_storage_invoice_bucket_delete_guard
+ON storage.objects AS RESTRICTIVE
+FOR DELETE TO authenticated
+USING (
     bucket_id <> 'invoice-attachments'
     OR (
         name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$'

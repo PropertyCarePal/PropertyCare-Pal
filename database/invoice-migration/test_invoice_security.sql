@@ -435,6 +435,15 @@ VALUES (
 );
 
 -- ------------------------------------------------------------
+-- Temporary broad policy to verify that restrictive Storage guards
+-- still enforce permissions when another permissive policy exists.
+DROP POLICY IF EXISTS invoice_security_test_broad_storage_access ON storage.objects;
+
+CREATE POLICY invoice_security_test_broad_storage_access
+ON storage.objects
+FOR ALL TO authenticated
+USING (bucket_id = 'invoice-attachments')
+WITH CHECK (bucket_id = 'invoice-attachments');
 -- 4. Test administrator access under the authenticated role.
 -- ------------------------------------------------------------
 
@@ -455,6 +464,7 @@ SELECT set_config(
 DO $$
 DECLARE
     v_count integer;
+    v_denied boolean;
 BEGIN
     SELECT count(*) INTO v_count
     FROM public.invoices
@@ -497,6 +507,53 @@ BEGIN
             'Admin Storage access test failed: expected 1 object, found %.',
             v_count;
     END IF;
+    -- Admin can upload, update, and delete invoice Storage objects.
+    INSERT INTO storage.objects (bucket_id, name)
+    VALUES (
+        'invoice-attachments',
+        '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/admin-storage-write-test.pdf'
+    );
+
+
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Admin Storage upload test failed: expected 1 inserted object, found %.', v_count;
+    END IF;
+
+    -- Admin cannot upload an object with a malformed invoice Storage path.
+    v_denied := false;
+
+    BEGIN
+        INSERT INTO storage.objects (bucket_id, name)
+        VALUES ('invoice-attachments', 'invalid-invoice-storage-path.pdf');
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION
+            'Admin Storage path test failed: malformed invoice path was accepted.';
+    END IF;
+
+    UPDATE storage.objects
+    SET name = name
+    WHERE bucket_id = 'invoice-attachments'
+      AND name = '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/admin-storage-write-test.pdf';
+
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Admin Storage update test failed: expected 1 updated object, found %.', v_count;
+    END IF;
+
+    DELETE FROM storage.objects
+    WHERE bucket_id = 'invoice-attachments'
+      AND name = '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/admin-storage-write-test.pdf';
+
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION 'Admin Storage delete test failed: expected 1 deleted object, found %.', v_count;
+    END IF;
+
     -- Recurring-run records are readable by admins, but writes
     -- must go through the SECURITY DEFINER generation function.
     IF NOT has_table_privilege(
@@ -915,6 +972,47 @@ BEGIN
     IF NOT v_denied THEN
         RAISE EXCEPTION
             'Client Storage write test failed: client inserted an object.';
+    END IF;
+
+    -- Client cannot update an invoice Storage object, even under a broad policy.
+    v_denied := false;
+    v_rows := 0;
+
+    BEGIN
+        UPDATE storage.objects
+        SET name = name
+        WHERE bucket_id = 'invoice-attachments'
+          AND name =
+            '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/security-test-invoice.pdf';
+
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied AND v_rows <> 0 THEN
+        RAISE EXCEPTION
+            'Client Storage security test failed: client updated an invoice object.';
+    END IF;
+
+    -- Client cannot delete an invoice Storage object, even under a broad policy.
+    v_denied := false;
+    v_rows := 0;
+
+    BEGIN
+        DELETE FROM storage.objects
+        WHERE bucket_id = 'invoice-attachments'
+          AND name =
+            '10000000-0000-0000-0000-000000000001/40000000-0000-0000-0000-000000000001/security-test-invoice.pdf';
+
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied AND v_rows <> 0 THEN
+        RAISE EXCEPTION
+            'Client Storage security test failed: client deleted an invoice object.';
     END IF;
 END;
 $$;
