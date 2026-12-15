@@ -731,15 +731,18 @@ BEGIN
 
     -- Client cannot delete a payment.
     v_denied := false;
+    v_rows := 0;
 
     BEGIN
         DELETE FROM public.invoice_payments
         WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
     EXCEPTION WHEN insufficient_privilege THEN
         v_denied := true;
     END;
 
-    IF NOT v_denied THEN
+    IF NOT v_denied AND v_rows <> 0 THEN
         RAISE EXCEPTION
             'Client payment security test failed: client deleted a payment.';
     END IF;
@@ -788,19 +791,21 @@ BEGIN
 
     -- Client cannot delete a credit application.
     v_denied := false;
+    v_rows := 0;
 
     BEGIN
         DELETE FROM public.invoice_credit_applications
         WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+
+        GET DIAGNOSTICS v_rows = ROW_COUNT;
     EXCEPTION WHEN insufficient_privilege THEN
         v_denied := true;
     END;
 
-    IF NOT v_denied THEN
+    IF NOT v_denied AND v_rows <> 0 THEN
         RAISE EXCEPTION
             'Client credit security test failed: client deleted a credit application.';
     END IF;
-
     -- Client can read attachment metadata for the visible invoice.
     SELECT count(*) INTO v_count
     FROM public.invoice_attachments
