@@ -200,7 +200,7 @@ BEGIN
         RAISE EXCEPTION 'Invoice attachment bucket is missing or public';
     END IF;
 
-    -- 8. Verify all seven named Storage policies.
+    -- 8. Verify all ten named Storage policies.
     SELECT string_agg(p.policy_name, ', ')
     INTO v_missing
     FROM (VALUES
@@ -209,7 +209,10 @@ BEGIN
         ('invoice_storage_admin_insert'),
         ('invoice_storage_admin_update'),
         ('invoice_storage_admin_delete'),
-        ('invoice_storage_invoice_bucket_guard'),
+        ('invoice_storage_invoice_bucket_select_guard'),
+        ('invoice_storage_invoice_bucket_insert_guard'),
+        ('invoice_storage_invoice_bucket_update_guard'),
+        ('invoice_storage_invoice_bucket_delete_guard'),
         ('invoice_storage_invoice_bucket_anon_guard')
     ) AS p(policy_name)
     WHERE NOT EXISTS (
