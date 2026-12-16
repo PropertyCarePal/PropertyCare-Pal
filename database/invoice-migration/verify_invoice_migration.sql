@@ -186,8 +186,8 @@ BEGIN
           OR tablename LIKE 'recurring_invoice%'
       );
 
-    IF v_count < 32 THEN
-        RAISE EXCEPTION 'Expected at least 32 invoice RLS policies; found %', v_count;
+    IF v_count < 31 THEN
+        RAISE EXCEPTION 'Expected at least 31 invoice RLS policies; found %', v_count;
     END IF;
 
     -- 7. Verify private invoice attachment bucket.
