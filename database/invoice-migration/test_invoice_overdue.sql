@@ -54,18 +54,12 @@ BEGIN
     );
 
     UPDATE public.invoices
-    SET due_date = CURRENT_DATE + 30
+    SET due_date = CURRENT_DATE - 1
     WHERE id = v_unpaid_invoice_id
       AND organization_id = v_org_id;
 
     UPDATE public.invoices
     SET status = 'sent'
-    WHERE id = v_unpaid_invoice_id
-      AND organization_id = v_org_id;
-
-    -- Changing only due_date does not invoke status validation.
-    UPDATE public.invoices
-    SET due_date = CURRENT_DATE - 1
     WHERE id = v_unpaid_invoice_id
       AND organization_id = v_org_id;
 
@@ -89,17 +83,12 @@ BEGIN
     );
 
     UPDATE public.invoices
-    SET due_date = CURRENT_DATE + 30
+    SET due_date = CURRENT_DATE - 1
     WHERE id = v_partial_invoice_id
       AND organization_id = v_org_id;
 
     UPDATE public.invoices
     SET status = 'sent'
-    WHERE id = v_partial_invoice_id
-      AND organization_id = v_org_id;
-
-    UPDATE public.invoices
-    SET due_date = CURRENT_DATE - 1
     WHERE id = v_partial_invoice_id
       AND organization_id = v_org_id;
 
@@ -130,17 +119,12 @@ BEGIN
     );
 
     UPDATE public.invoices
-    SET due_date = CURRENT_DATE + 30
+    SET due_date = CURRENT_DATE - 1
     WHERE id = v_credit_invoice_id
       AND organization_id = v_org_id;
 
     UPDATE public.invoices
     SET status = 'sent'
-    WHERE id = v_credit_invoice_id
-      AND organization_id = v_org_id;
-
-    UPDATE public.invoices
-    SET due_date = CURRENT_DATE - 1
     WHERE id = v_credit_invoice_id
       AND organization_id = v_org_id;
 
