@@ -2071,6 +2071,7 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.refresh_overdue_invoices() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.refresh_overdue_invoices() FROM anon, authenticated;
 -- 14. Function permissions
 -- ------------------------------------------------------------
 REVOKE ALL ON FUNCTION public.assign_invoice_number() FROM PUBLIC;
