@@ -117,6 +117,11 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file database/invoice-migration/test_invoice_recurring.sql
+      - name: Run overdue invoice refresh tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file database/invoice-migration/test_invoice_overdue.sql
 
       - name: Run invoice RLS and Storage security tests
         run: |

@@ -218,6 +218,11 @@ CREATE INDEX invoices_org_property_date_idx
     ON public.invoices (organization_id, property_id, invoice_date DESC);
 CREATE INDEX invoices_org_status_idx
     ON public.invoices (organization_id, status);
+CREATE INDEX invoices_customer_sent_due_date_idx
+    ON public.invoices (due_date)
+    WHERE direction = 'customer'
+      AND status = 'sent'
+      AND due_date IS NOT NULL;
 CREATE INDEX invoices_org_client_idx
     ON public.invoices (organization_id, client_profile_id);
 CREATE INDEX invoices_org_vendor_idx
@@ -855,38 +860,56 @@ CREATE OR REPLACE VIEW public.invoice_balances
 WITH (security_invoker = true)
 AS
 SELECT
-    i.id AS invoice_id,
-    i.organization_id,
-    i.direction,
-    i.document_type,
-    i.status,
-    i.total_amount,
-    COALESCE(p.amount_paid, 0)::numeric(12,2) AS amount_paid,
-    COALESCE(c.amount_credited, 0)::numeric(12,2) AS amount_credited,
-    GREATEST(
-        i.total_amount
-        - COALESCE(p.amount_paid, 0)
-        - CASE WHEN i.direction = 'customer'
-               THEN COALESCE(c.amount_credited, 0)
-               ELSE 0 END,
-        0
-    )::numeric(12,2) AS balance_due
-FROM public.invoices i
-LEFT JOIN (
-    SELECT organization_id, invoice_id, SUM(amount) AS amount_paid
-    FROM public.invoice_payments
-    WHERE status = 'recorded'
-    GROUP BY organization_id, invoice_id
-) p ON p.organization_id = i.organization_id
-   AND p.invoice_id = i.id
-LEFT JOIN (
-    SELECT organization_id, invoice_id, SUM(amount) AS amount_credited
-    FROM public.invoice_credit_applications
-    WHERE status = 'applied'
-    GROUP BY organization_id, invoice_id
-) c ON c.organization_id = i.organization_id
-   AND c.invoice_id = i.id;
-
+    balances.invoice_id,
+    balances.organization_id,
+    balances.direction,
+    balances.document_type,
+    balances.status,
+    balances.total_amount,
+    balances.amount_paid,
+    balances.amount_credited,
+    balances.balance_due,
+    balances.due_date,
+    (
+        balances.due_date IS NOT NULL
+        AND balances.due_date < CURRENT_DATE
+        AND balances.balance_due > 0
+    ) AS is_past_due
+FROM (
+    SELECT
+        i.id AS invoice_id,
+        i.organization_id,
+        i.direction,
+        i.document_type,
+        i.status,
+        i.total_amount,
+        COALESCE(p.amount_paid, 0)::numeric(12,2) AS amount_paid,
+        COALESCE(c.amount_credited, 0)::numeric(12,2) AS amount_credited,
+        GREATEST(
+            i.total_amount
+            - COALESCE(p.amount_paid, 0)
+            - CASE WHEN i.direction = 'customer'
+                   THEN COALESCE(c.amount_credited, 0)
+                   ELSE 0 END,
+            0
+        )::numeric(12,2) AS balance_due,
+        i.due_date
+    FROM public.invoices i
+    LEFT JOIN (
+        SELECT organization_id, invoice_id, SUM(amount) AS amount_paid
+        FROM public.invoice_payments
+        WHERE status = 'recorded'
+        GROUP BY organization_id, invoice_id
+    ) p ON p.organization_id = i.organization_id
+       AND p.invoice_id = i.id
+    LEFT JOIN (
+        SELECT organization_id, invoice_id, SUM(amount) AS amount_credited
+        FROM public.invoice_credit_applications
+        WHERE status = 'applied'
+        GROUP BY organization_id, invoice_id
+    ) c ON c.organization_id = i.organization_id
+       AND c.invoice_id = i.id
+) balances;
 CREATE OR REPLACE FUNCTION public.refresh_invoice_payment_status()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -2010,6 +2033,44 @@ USING (bucket_id <> 'invoice-attachments')
 WITH CHECK (bucket_id <> 'invoice-attachments');
 
 -- ------------------------------------------------------------
+-- Refresh fully unpaid customer invoices that have passed their due date.
+-- Partially paid invoices remain partially_paid.
+CREATE OR REPLACE FUNCTION public.refresh_overdue_invoices()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_updated_count integer;
+BEGIN
+    UPDATE public.invoices i
+    SET status = 'overdue',
+        updated_at = now()
+    WHERE i.direction = 'customer'
+      AND i.status = 'sent'
+      AND i.due_date IS NOT NULL
+      AND i.due_date < CURRENT_DATE
+      AND NOT EXISTS (
+          SELECT 1
+          FROM public.invoice_payments p
+          WHERE p.organization_id = i.organization_id
+            AND p.invoice_id = i.id
+            AND p.status = 'recorded'
+      )
+      AND NOT EXISTS (
+          SELECT 1
+          FROM public.invoice_credit_applications c
+          WHERE c.organization_id = i.organization_id
+            AND c.invoice_id = i.id
+            AND c.status = 'applied'
+      );
+
+    GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+    RETURN v_updated_count;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.refresh_overdue_invoices() FROM PUBLIC;
 -- 14. Function permissions
 -- ------------------------------------------------------------
 REVOKE ALL ON FUNCTION public.assign_invoice_number() FROM PUBLIC;
