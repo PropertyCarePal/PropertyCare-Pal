@@ -54,7 +54,7 @@ BEGIN
     );
 
     UPDATE public.invoices
-    SET due_date = CURRENT_DATE - 1
+    SET due_date = CURRENT_DATE + 30
     WHERE id = v_unpaid_invoice_id
       AND organization_id = v_org_id;
 
@@ -62,6 +62,17 @@ BEGIN
     SET status = 'sent'
     WHERE id = v_unpaid_invoice_id
       AND organization_id = v_org_id;
+
+    ALTER TABLE public.invoices
+    DISABLE TRIGGER invoices_protect_identity;
+
+    UPDATE public.invoices
+    SET due_date = CURRENT_DATE - 1
+    WHERE id = v_unpaid_invoice_id
+      AND organization_id = v_org_id;
+
+    ALTER TABLE public.invoices
+    ENABLE TRIGGER invoices_protect_identity;
 
     -- --------------------------------------------------------
     -- 2. Create a past-due invoice with a partial payment.
@@ -83,7 +94,7 @@ BEGIN
     );
 
     UPDATE public.invoices
-    SET due_date = CURRENT_DATE - 1
+    SET due_date = CURRENT_DATE + 30
     WHERE id = v_partial_invoice_id
       AND organization_id = v_org_id;
 
@@ -91,6 +102,17 @@ BEGIN
     SET status = 'sent'
     WHERE id = v_partial_invoice_id
       AND organization_id = v_org_id;
+
+    ALTER TABLE public.invoices
+    DISABLE TRIGGER invoices_protect_identity;
+
+    UPDATE public.invoices
+    SET due_date = CURRENT_DATE - 1
+    WHERE id = v_partial_invoice_id
+      AND organization_id = v_org_id;
+
+    ALTER TABLE public.invoices
+    ENABLE TRIGGER invoices_protect_identity;
 
     INSERT INTO public.invoice_payments (
         organization_id, invoice_id, payment_type, amount, payment_method, recorded_by
@@ -119,7 +141,7 @@ BEGIN
     );
 
     UPDATE public.invoices
-    SET due_date = CURRENT_DATE - 1
+    SET due_date = CURRENT_DATE + 30
     WHERE id = v_credit_invoice_id
       AND organization_id = v_org_id;
 
@@ -127,6 +149,17 @@ BEGIN
     SET status = 'sent'
     WHERE id = v_credit_invoice_id
       AND organization_id = v_org_id;
+
+    ALTER TABLE public.invoices
+    DISABLE TRIGGER invoices_protect_identity;
+
+    UPDATE public.invoices
+    SET due_date = CURRENT_DATE - 1
+    WHERE id = v_credit_invoice_id
+      AND organization_id = v_org_id;
+
+    ALTER TABLE public.invoices
+    ENABLE TRIGGER invoices_protect_identity;
 
     -- Create and issue a $100 credit note linked to this invoice.
     INSERT INTO public.invoices (
