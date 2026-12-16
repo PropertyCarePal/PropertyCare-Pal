@@ -2125,6 +2125,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.invoice_items TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.invoice_payments TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.invoice_credit_applications TO authenticated;
 GRANT SELECT ON public.invoice_activity TO authenticated;
+REVOKE UPDATE ON TABLE public.invoice_attachments
+FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, DELETE ON public.invoice_attachments TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.recurring_invoice_templates TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.recurring_invoice_template_items TO authenticated;
