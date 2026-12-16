@@ -435,6 +435,38 @@ VALUES (
 );
 
 -- ------------------------------------------------------------
+-- Attachment metadata must remain immutable, even for privileged database roles.
+DO $$
+DECLARE
+    v_denied boolean := false;
+BEGIN
+    BEGIN
+        UPDATE public.invoice_attachments
+        SET file_name = 'tampered-security-test.pdf'
+        WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM <> 'Attachment metadata cannot be changed. Remove the attachment and upload it again.' THEN
+            RAISE;
+        END IF;
+        v_denied := true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION
+            'Attachment immutability test failed: privileged update was accepted.';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.invoice_attachments
+        WHERE invoice_id = '40000000-0000-0000-0000-000000000001'
+          AND file_name = 'security-test-invoice.pdf'
+    ) THEN
+        RAISE EXCEPTION
+            'Attachment immutability test failed: original metadata changed.';
+    END IF;
+END;
+$$;
 -- Temporary broad policy to verify that restrictive Storage guards
 -- still enforce permissions when another permissive policy exists.
 DROP POLICY IF EXISTS invoice_security_test_broad_storage_access ON storage.objects;
@@ -494,6 +526,29 @@ BEGIN
         RAISE EXCEPTION
             'Admin attachment metadata test failed: expected 1 row, found %.',
             v_count;
+    END IF;
+    IF has_table_privilege(
+        'authenticated',
+        'public.invoice_attachments',
+        'UPDATE'
+    ) THEN
+        RAISE EXCEPTION
+            'Admin attachment security test failed: authenticated still has UPDATE privilege.';
+    END IF;
+
+    v_denied := false;
+
+    BEGIN
+        UPDATE public.invoice_attachments
+        SET file_name = 'admin-tampered-security-test.pdf'
+        WHERE invoice_id = '40000000-0000-0000-0000-000000000001';
+    EXCEPTION WHEN insufficient_privilege THEN
+        v_denied := true;
+    END;
+
+    IF NOT v_denied THEN
+        RAISE EXCEPTION
+            'Admin attachment security test failed: Admin updated attachment metadata.';
     END IF;
 
     SELECT count(*) INTO v_count

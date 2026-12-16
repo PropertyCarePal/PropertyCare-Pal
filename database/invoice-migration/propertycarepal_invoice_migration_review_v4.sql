@@ -1199,9 +1199,26 @@ END;
 $$;
 
 CREATE TRIGGER invoice_attachments_validate_path
-BEFORE INSERT OR UPDATE OF organization_id, invoice_id, storage_path
+BEFORE INSERT
 ON public.invoice_attachments
 FOR EACH ROW EXECUTE FUNCTION public.validate_invoice_attachment_path();
+
+-- Attachment metadata is immutable after upload. Remove and re-upload
+-- an attachment when a file or its metadata needs to be replaced.
+CREATE OR REPLACE FUNCTION public.prevent_invoice_attachment_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    RAISE EXCEPTION
+        'Attachment metadata cannot be changed. Remove the attachment and upload it again.';
+END;
+$$;
+
+CREATE TRIGGER invoice_attachments_immutable
+BEFORE UPDATE ON public.invoice_attachments
+FOR EACH ROW EXECUTE FUNCTION public.prevent_invoice_attachment_update();
 
 -- Automatic, append-only audit events for invoices, payments, credits,
 -- and attachment metadata. SECURITY DEFINER permits safe trigger inserts
@@ -1791,10 +1808,7 @@ USING (public.invoice_is_org_admin(organization_id));
 CREATE POLICY invoice_attachments_admin_insert
 ON public.invoice_attachments FOR INSERT TO authenticated
 WITH CHECK (public.invoice_is_org_admin(organization_id));
-CREATE POLICY invoice_attachments_admin_update
-ON public.invoice_attachments FOR UPDATE TO authenticated
-USING (public.invoice_is_org_admin(organization_id))
-WITH CHECK (public.invoice_is_org_admin(organization_id));
+
 CREATE POLICY invoice_attachments_admin_delete
 ON public.invoice_attachments FOR DELETE TO authenticated
 USING (public.invoice_is_org_admin(organization_id));
@@ -2111,7 +2125,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.invoice_items TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.invoice_payments TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.invoice_credit_applications TO authenticated;
 GRANT SELECT ON public.invoice_activity TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.invoice_attachments TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.invoice_attachments TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.recurring_invoice_templates TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.recurring_invoice_template_items TO authenticated;
 REVOKE ALL PRIVILEGES ON TABLE public.recurring_invoice_runs
