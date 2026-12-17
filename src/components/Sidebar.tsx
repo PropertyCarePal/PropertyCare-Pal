@@ -15,6 +15,7 @@ const menuItems = [
     icon: "maintenance-tasks",
   },
   { name: "Vendors", href: "/vendors", icon: "vendors" },
+  { name: "Invoices", href: "/invoices", icon: "invoices" },
   { name: "Inspections", href: "/inspections", icon: "inspections" },
   {
     name: "Inspection Packages",
@@ -178,6 +179,22 @@ function MenuIcon({
         >
           <rect x="4" y="4" width="16" height="16" rx="2" />
           <path d="M8 8h8M8 12h8M8 16h5" />
+        </svg>
+      );
+
+    case "invoices":
+      return (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className={className}
+        >
+          <rect x="4" y="3" width="16" height="18" rx="2" />
+          <path d="M8 8h8M8 12h5M8 16h8" />
+          <path d="M15 12h1" />
         </svg>
       );
 
