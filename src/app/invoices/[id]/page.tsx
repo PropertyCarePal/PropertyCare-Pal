@@ -384,7 +384,7 @@ export default function InvoiceDetailPage() {
             onClick={() => router.push("/invoices")}
             className="mb-6 text-sm font-semibold text-[#183b59] hover:underline"
           >
-            â† Back to Invoices
+            ← Back to Invoices
           </button>
           <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
             {error || "Invoice could not be loaded."}
@@ -429,7 +429,7 @@ export default function InvoiceDetailPage() {
               onClick={() => router.push("/invoices")}
               className="mb-3 text-sm font-semibold text-[#183b59] hover:underline"
             >
-              â† Back to Invoices
+              ← Back to Invoices
             </button>
             <h1 className="text-2xl font-bold text-[#102A43]">
               {invoice.invoice_number}
