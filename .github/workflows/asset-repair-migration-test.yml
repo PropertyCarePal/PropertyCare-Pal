@@ -1,0 +1,54 @@
+name: Asset Repair Migration Isolated Test
+
+on:
+  push:
+    branches:
+      - invoice-migration-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-asset-repair-migration:
+    name: Test baseline and asset repair migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+
+      - name: Prepare empty seed file
+        run: |
+          if [ ! -f supabase/seed.sql ]; then
+            touch supabase/seed.sql
+          fi
+
+      - name: Start isolated Supabase database
+        run: |
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
+
+      - name: Apply baseline migrations
+        run: |
+          supabase db reset
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Set up asset repair test fixtures
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --file database/asset-repair/setup_asset_repair_test.sql
+      - name: Apply asset repair migration
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --file database/asset-repair/propertycarepal_asset_repair_migration.sql
+      - name: Run asset repair migration tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --file database/asset-repair/test_asset_repair_migration.sql
