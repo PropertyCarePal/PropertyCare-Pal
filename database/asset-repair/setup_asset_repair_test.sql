@@ -18,12 +18,10 @@ CREATE TABLE public.assets (
 );
 
 -- Match the live work-order property/organization integrity rule.
-CREATE UNIQUE INDEX properties_organization_id_id_test_unique
-    ON public.properties (organization_id, id);
 ALTER TABLE public.work_orders
     ADD CONSTRAINT work_orders_property_org_fkey
-    FOREIGN KEY (organization_id, property_id)
-    REFERENCES public.properties (organization_id, id);
+    FOREIGN KEY (property_id, organization_id)
+    REFERENCES public.properties (id, organization_id);
 
 -- Test records use fixed UUIDs for repeatable assertions.
 INSERT INTO public.organizations (id, name)
